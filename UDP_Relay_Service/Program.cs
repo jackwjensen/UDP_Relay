@@ -21,7 +21,7 @@ builder.Logging.AddFile(options =>
     options.FileName = "UDP_Relay_Service";
     options.Extension = "log";
     // Absolute path so logs land next to the executable even when the service's
-    // working directory is C:\Windows\System32.
+    // working directory is the Windows system folder (System32).
     options.LogDirectory = Path.Combine(AppContext.BaseDirectory, "Logs");
 });
 if (OperatingSystem.IsWindows())
