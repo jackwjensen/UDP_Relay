@@ -71,7 +71,7 @@ Automated tests live in `UDP_Relay_Core.Tests` (xUnit, run with `dotnet test`); 
 
 ## Logging
 
-`UDP_Relay_Core.Logger` is a static class: every `Log*` call fans out to each `ILogger` registered with `Logger.AddLogger(...)`, and also mirrors to `Console` when `Logger.WriteToConsole` is true (the console host and test harnesses set it; the Service leaves it off). Hosts wire up sinks at startup via `Microsoft.Extensions.Logging` (Debug everywhere, Console in the interactive hosts; rolling `.log` files in a `Logs/` subfolder via `NetEscapades.Extensions.Logging.RollingFile` (configured with `options.Extension = "log"`); Windows Event Log in the Service). Use message templates and the existing `Log` / `LogDebug` / `LogTrace` / `Log(ex)` overloads.
+`UDP_Relay_Core.Logger` is a static class: every `Log*` call fans out to each `ILogger` registered with `Logger.AddLogger(...)`, and also mirrors to `Console` when `Logger.WriteToConsole` is true (the console host and test harnesses set it; the Service leaves it off). Hosts wire up sinks at startup via `Microsoft.Extensions.Logging` (Debug everywhere; rolling `.log` files in a `Logs/` subfolder via `NetEscapades.Extensions.Logging.RollingFile` (configured with `options.Extension = "log"`); Windows Event Log in the Service). Use message templates and the existing `Log` / `LogDebug` / `LogTrace` / `Log(ex)` overloads.
 
 ## Conventions & gotchas
 
