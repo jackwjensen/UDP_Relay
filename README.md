@@ -118,16 +118,16 @@ Edit `Settings_UDP_Relay_Console.xml` first (see [Configuration](#configuration)
 
 ### Run as a Windows Service
 
-The Service is a .NET 10 Worker Service. Build or publish it, then from an **elevated** command prompt in the output folder use the included scripts (it can also run as a plain console with `dotnet run --project UDP_Relay_Service` for testing):
+The Service is a .NET 10 Worker Service. Build or publish it, copy the output to a folder ordinary users cannot write to (for example `C:\Program Files\UDP Relay`), then from an **elevated** command prompt in that folder use the included scripts (it can also run as a plain console with `dotnet run --project UDP_Relay_Service` for testing):
 
 | Script | Action |
 | --- | --- |
-| `ServiceInstall.bat` | Register the service (`sc create`) |
+| `ServiceInstall.bat` | Register the service (`sc create`) under its own low-privilege virtual account `NT SERVICE\UDP_Relay_Service`, with restart-on-failure, write access to `Logs\` only, and the Event Log source. Warns when the folder is not under Program Files. |
 | `ServiceStart.bat` | Start it (`sc start`) |
 | `ServiceStop.bat` | Stop it (`sc stop`) |
 | `ServiceUninstall.bat` | Remove it (`sc delete`) |
 
-Settings live in `Settings_UDP_Relay_Service.xml` next to the executable. The service also writes to the Windows **Application** event log under source `UDP_Relay_Service`.
+Settings live in `Settings_UDP_Relay_Service.xml` next to the executable — whoever can edit that file decides where the relay forwards traffic, so keep the folder admin-only. The service also writes to the Windows **Application** event log under source `UDP_Relay_Service`.
 
 ---
 
