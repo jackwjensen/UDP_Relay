@@ -32,6 +32,14 @@ public class RelayWorker : BackgroundService
             }
 
             _relay = new UDP_Relay();
+            // A dead direction must not leave a service that looks healthy but relays one way only.
+            // Microsoft's Worker Service guidance: the SCM recovery actions (set by ServiceInstall.bat)
+            // only fire when the process ends with a non-zero exit code, so terminate with one.
+            _relay.RelayFaulted += (_, e) =>
+            {
+                Logger.Log($"Relay direction {e.LocalEndPoint} -> {e.RelayEndPoint} failed; exiting so the service is restarted.", e.Exception);
+                Environment.Exit(1);
+            };
             settings.StartRelaying(_relay); // device -> remote server, and server reply -> device
             Logger.Log("UDP Relay Service started");
         }

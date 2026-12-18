@@ -18,6 +18,12 @@ namespace UDP_Relay_Core
         private bool _isStopping = false;
         public bool IsStopping { get => _isStopping; }
 
+        /// <summary>
+        /// Raised when a relay direction stops because of an unexpected error. It does not restart
+        /// by itself; a host should treat this as fatal (log it, and exit so it can be restarted).
+        /// </summary>
+        public event EventHandler<RelayFaultedEventArgs>? RelayFaulted;
+
         private List<Task>? _relayTasks;
         private readonly List<(IPEndPoint Local, IPEndPoint Relay)> _routes = new List<(IPEndPoint Local, IPEndPoint Relay)>();
         private CancellationTokenSource? _cancellationTokenSource;
@@ -200,9 +206,6 @@ namespace UDP_Relay_Core
                                 continue;
                             }
 
-                            string message = Encoding.UTF8.GetString(data);
-                            Logger.LogDebug("Received " + tName + ": " + message);
-
                             // Send data
                             int sentBytes = await udpClient.SendAsync(data, data.Length, relayEndPoint)
                                 .WithCancellation(cancellationToken)
@@ -212,7 +215,14 @@ namespace UDP_Relay_Core
                             {
                                 throw new Exception("Received and sent data does not have same length! " + tName);
                             }
-                            Logger.LogDebug("Sent " + tName + ": " + message);
+
+                            // Payload contents stay out of the logs unless the operator opts in: they can
+                            // carry device codes or credentials, and anyone who can reach the port chooses them.
+                            Logger.LogDebug("Relayed " + data.Length + " bytes from " + result.RemoteEndPoint + ": " + tName);
+                            if (options.LogPayloads)
+                            {
+                                Logger.LogTrace("Payload from " + result.RemoteEndPoint + ": " + EscapePayload(data));
+                            }
                         }
                         catch (OperationCanceledException)
                         {
@@ -221,10 +231,11 @@ namespace UDP_Relay_Core
                         }
                         catch (Exception ex) when (IsDestinationUnreachable(ex))
                         {
-                            // ICMP "port unreachable" from a prior forward surfaces as WSAECONNRESET
-                            // (10054) on Windows / ECONNREFUSED on Linux on the next receive. The
-                            // destination was momentarily unreachable — ignore it and keep relaying so
-                            // this direction self-heals when the destination comes back.
+                            // An ICMP error caused by a prior forward surfaces on the next receive:
+                            // WSAECONNRESET (10054) on Windows / ECONNREFUSED on Linux for "port
+                            // unreachable", WSAENETRESET (10052) on Windows for "TTL expired", or a
+                            // host/network-unreachable error. The destination was momentarily
+                            // unreachable — ignore it and keep relaying so this direction self-heals.
                             Logger.LogDebug("Destination unreachable, continuing relay: " + tName);
                         }
                     }
@@ -243,16 +254,42 @@ namespace UDP_Relay_Core
             }
             catch (Exception ex)
             {
-                Logger.Log(ex);
+                // This direction has stopped for good. Say so loudly and tell the host, which can
+                // restart the process (the Service exits with a non-zero code for SCM recovery).
+                Logger.Log("Relay direction stopped: " + localEndPoint + " - " + relayEndPoint, ex);
+                RelayFaulted?.Invoke(this, new RelayFaultedEventArgs(localEndPoint, relayEndPoint, ex));
             }
         }
 
         /// <summary>
-        /// Returns true when an exception indicates the datagram's destination was unreachable.
-        /// Windows raises this as WSAECONNRESET (ConnectionReset) and Linux as ECONNREFUSED
-        /// (ConnectionRefused) on a receive that follows a send to a port with no listener.
+        /// Writes a payload as printable text: printable ASCII as is, everything else (including
+        /// CR/LF, so a payload cannot forge log lines) as \xNN.
         /// </summary>
-        private static bool IsDestinationUnreachable(Exception ex)
+        internal static string EscapePayload(byte[] data)
+        {
+            var builder = new StringBuilder(data.Length);
+            foreach (byte b in data)
+            {
+                if (b >= 0x20 && b < 0x7F && b != (byte)'\\')
+                {
+                    builder.Append((char)b);
+                }
+                else
+                {
+                    builder.Append("\\x").Append(b.ToString("X2"));
+                }
+            }
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// Returns true when an exception indicates the datagram's destination was unreachable.
+        /// Windows raises "port unreachable" as WSAECONNRESET (ConnectionReset) and Linux as ECONNREFUSED
+        /// (ConnectionRefused) on a receive that follows a send to a port with no listener; Windows
+        /// raises an ICMP "TTL expired" as WSAENETRESET (NetworkReset). Host/network-unreachable
+        /// errors are transient too. Anything else stops the direction (see <see cref="RelayFaulted"/>).
+        /// </summary>
+        internal static bool IsDestinationUnreachable(Exception ex)
         {
             SocketException? socketException = ex as SocketException;
             if (socketException == null && ex is AggregateException aggregate)
@@ -261,7 +298,10 @@ namespace UDP_Relay_Core
             }
             return socketException != null
                 && (socketException.SocketErrorCode == SocketError.ConnectionReset
-                    || socketException.SocketErrorCode == SocketError.ConnectionRefused);
+                    || socketException.SocketErrorCode == SocketError.ConnectionRefused
+                    || socketException.SocketErrorCode == SocketError.NetworkReset
+                    || socketException.SocketErrorCode == SocketError.HostUnreachable
+                    || socketException.SocketErrorCode == SocketError.NetworkUnreachable);
         }
 
         /// <summary>

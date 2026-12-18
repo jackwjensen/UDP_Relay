@@ -13,6 +13,7 @@ namespace UDP_Relay_Core
     /// <list type="bullet">
     /// <item><c>AllowedClientSources</c> — senders accepted on <c>ListeningClient</c> (any).</item>
     /// <item><c>AllowedServerSources</c> — senders accepted on <c>ListeningServer</c> (any).</item>
+    /// <item><c>LogPayloads</c> — <c>true</c> also logs each payload, escaped, at Trace level (false).</item>
     /// </list>
     /// Lists are IP addresses or CIDR ranges separated by commas, semicolons or whitespace.
     /// </remarks>
@@ -50,6 +51,14 @@ namespace UDP_Relay_Core
 
             ReadAllowedSources(xml, $"/{root}/AllowedClientSources", ClientToServer, "ListeningClient", ListeningClient);
             ReadAllowedSources(xml, $"/{root}/AllowedServerSources", ServerToClient, "ListeningServer", ListeningServer);
+
+            string? logPayloads = xml.GetOptionalNodeValue($"/{root}/LogPayloads");
+            if (!string.IsNullOrWhiteSpace(logPayloads))
+            {
+                bool enabled = bool.Parse(logPayloads!.Trim());
+                ClientToServer.LogPayloads = enabled;
+                ServerToClient.LogPayloads = enabled;
+            }
         }
 
         /// <summary>

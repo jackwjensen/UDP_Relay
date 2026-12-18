@@ -39,6 +39,8 @@ try
     // Start relaying UDP packets
     Logger.Log("Relaying of UDP packets started");
     UDP_Relay relay = new UDP_Relay();
+    relay.RelayFaulted += (_, e) =>
+        Logger.Log($"Relay direction {e.LocalEndPoint} -> {e.RelayEndPoint} has stopped; restart the relay.", e.Exception);
     settings.StartRelaying(relay);
     Thread.Sleep(100);
     Console.WriteLine("Press any key to stop relaying");

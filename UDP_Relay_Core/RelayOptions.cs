@@ -22,6 +22,13 @@ namespace UDP_Relay_Core
         public IList<IPAddressRange> AllowedSources { get; } = new List<IPAddressRange>();
 
         /// <summary>
+        /// When true, each relayed payload is also logged at Trace level, escaped (non-printable bytes
+        /// as \xNN). Off by default: payloads can carry device codes or credentials, and the sender
+        /// chooses what they contain. Every datagram is always logged at Debug as length, sender and route.
+        /// </summary>
+        public bool LogPayloads { get; set; }
+
+        /// <summary>
         /// True when <paramref name="sender"/> may use this direction.
         /// </summary>
         public bool IsAllowedSource(IPAddress sender)
