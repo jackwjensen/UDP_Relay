@@ -8,7 +8,7 @@
   <!-- NuGet package metadata. Authors/Company/RepositoryUrl/PackageProjectUrl come from Directory.Build.props. -->
   <PropertyGroup>
     <PackageId>UDP_Relay_Core</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Description>Bidirectional UDP relay engine: forwards UDP broadcast/unicast packets to a remote endpoint and relays replies back. The reusable core of UDP Relay (https://github.com/jackwjensen/UDP_Relay).</Description>
     <PackageTags>udp;relay;udp-relay;broadcast;networking;iot;packet-forwarding</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -20,6 +20,10 @@
   <ItemGroup>
     <Compile Remove="UDP_Receiver.cs" />
     <Compile Remove="UDP_Sender.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UDP_Relay_Core.Tests" />
   </ItemGroup>
 
   <ItemGroup>

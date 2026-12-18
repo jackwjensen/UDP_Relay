@@ -44,6 +44,16 @@ namespace UDP_Relay_Core
         }
 
         /// <summary>
+        /// Gets the value of an optional XML node.
+        /// </summary>
+        /// <param name="xPath">XML path for the node to get.</param>
+        /// <returns>The node's inner text, or null when the node does not exist.</returns>
+        public string? GetOptionalNodeValue(string xPath)
+        {
+            return GetNode(xPath)?.InnerText;
+        }
+
+        /// <summary>
         /// Sets the value of a XML node.
         /// </summary>
         /// <param name="xPath">XML path for the node to get.</param>

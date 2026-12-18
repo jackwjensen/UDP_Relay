@@ -24,10 +24,22 @@ as we work on a fix. Thank you for helping keep the project and its users safe.
 
 ## Scope notes
 
-UDP Relay forwards arbitrary UDP datagrams between endpoints you configure. When
-deploying on an untrusted network, bind the listeners to specific interfaces (set the
-`*IP` values in the `Settings_*.xml` to a specific address rather than `0.0.0.0`) and
-restrict who can reach the relay's ports with your firewall.
+UDP Relay forwards UDP datagrams between endpoints you configure. Destinations are fixed in
+the settings file; nothing on the network can change them, and each datagram is forwarded
+once (no amplification). Who may *send* to the relay is up to you:
+
+- **Set the allow-lists.** `AllowedServerSources` (and `AllowedClientSources`) in the
+  `Settings_*.xml` restrict each listener to the addresses or CIDR ranges you list; other
+  senders' datagrams are dropped. Left empty, a listener accepts anyone and the relay logs a
+  warning at startup. Set `AllowedServerSources` whenever the server-side port is reachable
+  from another network — otherwise anyone who can reach it can send packets onto your device LAN.
+- **Keep a firewall in front.** UDP source addresses can be spoofed, so the allow-lists narrow
+  who can use the relay but do not replace a firewall. Bind listeners to specific interfaces
+  (a specific address instead of `0.0.0.0`) where you can.
+- **Keep the install folder admin-only.** Whoever can edit the settings file decides where
+  traffic goes. `ServiceInstall.bat` runs the service as the low-privilege virtual account
+  `NT SERVICE\UDP_Relay_Service` and warns when the folder is not under Program Files.
+- **Payloads are not logged** unless you turn on `LogPayloads` for troubleshooting.
 
 ---
 

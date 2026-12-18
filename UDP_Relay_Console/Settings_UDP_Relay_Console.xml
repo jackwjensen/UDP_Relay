@@ -8,5 +8,12 @@
   <SendingClientIP>192.168.1.255</SendingClientIP>
   <SendingServerPort>55550</SendingServerPort>
   <SendingServerIP>192.168.1.255</SendingServerIP>
+  <!-- Who may send to each listener: IP addresses or CIDR ranges, comma-separated.
+       Empty = any sender (a warning is logged at startup). Set AllowedServerSources to
+       your server's address whenever ListeningServer is reachable from another network. -->
+  <AllowedClientSources></AllowedClientSources>   <!-- e.g. 192.168.1.0/24 -->
+  <AllowedServerSources></AllowedServerSources>   <!-- e.g. 203.0.113.10 -->
+  <!-- true also logs each payload (escaped) at Trace level; payloads may hold sensitive data. -->
+  <LogPayloads>false</LogPayloads>
   <TimeOut>0</TimeOut>
 </UDP_Relay_Console>

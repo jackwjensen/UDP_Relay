@@ -23,25 +23,47 @@ jobs:
         shell: bash
 
     steps:
-      - uses: actions/checkout@v7
+      # Actions are pinned to a full commit SHA (a tag can be moved); Dependabot keeps them current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up .NET 8 / 9 / 10
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.0.x
             9.0.x
             10.0.x
 
+      # The manual-run input reaches the script only through an environment variable, never
+      # through ${{ }} interpolation, so it cannot inject shell commands into a job that holds
+      # the NuGet publishing identity. It must be a plain version number, and a manual run is
+      # only allowed from main.
       - name: Determine version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "VERSION=${{ github.event.inputs.version }}" >> "$GITHUB_ENV"
-            echo "TAG=v${{ github.event.inputs.version }}" >> "$GITHUB_ENV"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Manual releases must be run from main (got $GITHUB_REF)."
+              exit 1
+            fi
+            VERSION="$INPUT_VERSION"
           else
-            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-            echo "TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+            VERSION="${GITHUB_REF_NAME#v}"
           fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Not a valid version number."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+
+      # Never publish a build that fails its tests.
+      - name: Build & test
+        run: |
+          dotnet build UDP_Relay.sln -c Release
+          dotnet test UDP_Relay_Core.Tests/UDP_Relay_Core.Tests.csproj -c Release --no-build
 
       - name: Publish self-contained binaries
         run: |
@@ -82,7 +104,7 @@ jobs:
       # API key (no stored secret). Requires a Trusted Publishing policy on nuget.org
       # for this repo + workflow file (release.yml). 'user' is the nuget.org profile name.
       - name: NuGet login (trusted publishing)
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: nuget-login
         with:
           user: JackWJensen

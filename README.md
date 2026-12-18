@@ -118,16 +118,16 @@ Edit `Settings_UDP_Relay_Console.xml` first (see [Configuration](#configuration)
 
 ### Run as a Windows Service
 
-The Service is a .NET 10 Worker Service. Build or publish it, then from an **elevated** command prompt in the output folder use the included scripts (it can also run as a plain console with `dotnet run --project UDP_Relay_Service` for testing):
+The Service is a .NET 10 Worker Service. Build or publish it, copy the output to a folder ordinary users cannot write to (for example `C:\Program Files\UDP Relay`), then from an **elevated** command prompt in that folder use the included scripts (it can also run as a plain console with `dotnet run --project UDP_Relay_Service` for testing):
 
 | Script | Action |
 | --- | --- |
-| `ServiceInstall.bat` | Register the service (`sc create`) |
+| `ServiceInstall.bat` | Register the service (`sc create`) under its own low-privilege virtual account `NT SERVICE\UDP_Relay_Service`, with restart-on-failure, write access to `Logs\` only, and the Event Log source. Warns when the folder is not under Program Files. |
 | `ServiceStart.bat` | Start it (`sc start`) |
 | `ServiceStop.bat` | Stop it (`sc stop`) |
 | `ServiceUninstall.bat` | Remove it (`sc delete`) |
 
-Settings live in `Settings_UDP_Relay_Service.xml` next to the executable. The service also writes to the Windows **Application** event log under source `UDP_Relay_Service`.
+Settings live in `Settings_UDP_Relay_Service.xml` next to the executable — whoever can edit that file decides where the relay forwards traffic, so keep the folder admin-only. The service also writes to the Windows **Application** event log under source `UDP_Relay_Service`.
 
 ---
 
@@ -155,7 +155,12 @@ All endpoints are plain XML — change addresses and ports without rebuilding. T
 | `SendingServerIP` / `SendingServerPort` | Address the relay **forwards device packets to** — i.e. your remote server. |
 | `ListeningServerIP` / `ListeningServerPort` | Interface and port the relay **listens on for the server's reply**. |
 | `SendingClientIP` / `SendingClientPort` | Address the relay **forwards the reply back to** — i.e. the device. |
-| `TimeOut` | Socket timeout in milliseconds; `0` means block indefinitely. |
+| `AllowedClientSources` | Optional. Senders allowed to use `ListeningClient` — IP addresses or CIDR ranges, comma-separated (e.g. `192.168.1.0/24`). Empty = any sender, and the relay logs a warning at startup. |
+| `AllowedServerSources` | Optional. Senders allowed to use `ListeningServer` (e.g. your server's address). **Set this whenever `ListeningServer` is reachable from another network** — otherwise anyone who can reach that port can send packets onto your device LAN. |
+| `LogPayloads` | Optional, default `false`. `true` also logs each relayed payload at Trace level, escaped (non-printable bytes as `\xNN`, so a payload cannot forge log lines). Payloads can carry device codes or credentials — leave it off outside troubleshooting. |
+| `TimeOut` | Socket timeout in milliseconds for the test harnesses; `0` means block indefinitely. The relay hosts ignore it. |
+
+Datagrams from senders outside an allow-list are dropped, not forwarded. UDP source addresses can be spoofed, so keep a firewall in front of any port reachable from an untrusted network as well. At startup the relay also refuses a configuration whose destination would feed one of its own listening ports (for example a broadcast onto the port it listens on), since that would loop every packet forever.
 
 > **Tip:** the sample uses the broadcast address `192.168.1.255` so replies reach any listener on the subnet. For a real cross-network setup, set `SendingServerIP` to your remote server's routable address (and adjust the subnet broadcast to match your LAN).
 
@@ -190,6 +195,8 @@ Logging is **injectable**. The static `Logger` fans out to every `ILogger` you r
 - **Console** (in the console host + test harnesses) and **Debug** output.
 - **Rolling file** logs — `.log` files in a `Logs/` folder (e.g. `UDP_Relay_Console<date>.0.log`) via `NetEscapades.Extensions.Logging.RollingFile`.
 - **Windows Event Log** in the Service host.
+
+Each relayed datagram is logged at Debug as its length, sender and route — never its contents, unless `LogPayloads` is on. If a relay direction stops on an unexpected error, `UDP_Relay.RelayFaulted` fires: the Service then exits with code 1 so Windows restarts it (recovery actions set by `ServiceInstall.bat`), and the Console logs the failure.
 
 Swap in Serilog, NLog, Application Insights, or anything else that exposes an `ILogger` — no changes to the relay core.
 

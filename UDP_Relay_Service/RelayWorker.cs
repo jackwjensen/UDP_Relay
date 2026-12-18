@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UDP_Relay_Core;
@@ -26,16 +25,22 @@ public class RelayWorker : BackgroundService
         {
             string settingsPath = Path.Combine(AppContext.BaseDirectory, "Settings_UDP_Relay_Service.xml");
             Logger.Log("UDP Relay Service starting");
-            XML_Wrapper settings = new XML_Wrapper(settingsPath);
-
-            IPEndPoint listeningClient = settings.GetIPEndPoint("/UDP_Relay_Service/ListeningClientIP", "/UDP_Relay_Service/ListeningClientPort");
-            IPEndPoint listeningServer = settings.GetIPEndPoint("/UDP_Relay_Service/ListeningServerIP", "/UDP_Relay_Service/ListeningServerPort");
-            IPEndPoint sendingClient = settings.GetIPEndPoint("/UDP_Relay_Service/SendingClientIP", "/UDP_Relay_Service/SendingClientPort");
-            IPEndPoint sendingServer = settings.GetIPEndPoint("/UDP_Relay_Service/SendingServerIP", "/UDP_Relay_Service/SendingServerPort");
+            RelaySettings settings = RelaySettings.Load(settingsPath, "UDP_Relay_Service");
+            foreach (string warning in settings.Warnings)
+            {
+                Logger.LogWarning(warning);
+            }
 
             _relay = new UDP_Relay();
-            _relay.StartRelaying(listeningClient, sendingServer); // device -> remote server
-            _relay.StartRelaying(listeningServer, sendingClient); // server reply -> device
+            // A dead direction must not leave a service that looks healthy but relays one way only.
+            // Microsoft's Worker Service guidance: the SCM recovery actions (set by ServiceInstall.bat)
+            // only fire when the process ends with a non-zero exit code, so terminate with one.
+            _relay.RelayFaulted += (_, e) =>
+            {
+                Logger.Log($"Relay direction {e.LocalEndPoint} -> {e.RelayEndPoint} failed; exiting so the service is restarted.", e.Exception);
+                Environment.Exit(1);
+            };
+            settings.StartRelaying(_relay); // device -> remote server, and server reply -> device
             Logger.Log("UDP Relay Service started");
         }
         catch (Exception ex)
