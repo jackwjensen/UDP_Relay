@@ -117,4 +117,22 @@ public class UdpRelayTests
         Assert.True(receivedStillAlive,
             "Relay stopped forwarding after a send to an unreachable port (a 10054 likely killed the task).");
     }
+
+    [Fact]
+    public void StopRelaying_right_after_StartRelaying_does_not_throw()
+    {
+        // Regression: the cancellation token used to be passed to Task.Run as well, so a stop that
+        // won the race against the thread pool left the task Canceled before RelayAsync ran, and
+        // StopRelaying's Wait() threw AggregateException(TaskCanceledException). It only lost the
+        // race on a slow CI runner, so repeat the start/stop pair to make the race likely.
+        int destinationPort = GetFreeUdpPort();
+        for (int i = 0; i < 200; i++)
+        {
+            using var relay = new UDP_Relay();
+            relay.StartRelaying(
+                new IPEndPoint(IPAddress.Loopback, 0),
+                new IPEndPoint(IPAddress.Loopback, destinationPort));
+            relay.StopRelaying();
+        }
+    }
 }

@@ -168,7 +168,10 @@ namespace UDP_Relay_Core
                 _cancellationTokenSource = new CancellationTokenSource();
             }
             CancellationToken token = _cancellationTokenSource.Token;
-            Task t = Task.Run(() => RelayAsync(localEndPoint, relayEndPoint, options, token), token);
+            // The token goes to RelayAsync only, not to Task.Run: given to Task.Run, a StopRelaying that
+            // cancels before the task is scheduled leaves it Canceled without ever running, and the
+            // Wait() in StopRelaying then throws. RelayAsync handles cancellation itself.
+            Task t = Task.Run(() => RelayAsync(localEndPoint, relayEndPoint, options, token));
             _relayTasks.Add(t);
         }
 
