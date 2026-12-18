@@ -50,12 +50,14 @@ public class SourceFilterAndLoopTests
     [Fact]
     public void StartRelaying_refuses_a_broadcast_onto_an_existing_listening_port()
     {
+        // Three distinct ports, so the only loop is the second route broadcasting onto the first listener.
         int listenPort = GetFreeUdpPort();
-        int otherPort = GetFreeUdpPort();
+        int firstDestinationPort = GetFreeUdpPort();
+        int secondListenPort = GetFreeUdpPort();
         using var relay = new UDP_Relay();
-        relay.StartRelaying(new IPEndPoint(IPAddress.Any, listenPort), new IPEndPoint(IPAddress.Loopback, otherPort));
+        relay.StartRelaying(new IPEndPoint(IPAddress.Any, listenPort), new IPEndPoint(IPAddress.Loopback, firstDestinationPort));
         Assert.Throws<InvalidOperationException>(() =>
-            relay.StartRelaying(new IPEndPoint(IPAddress.Loopback, otherPort + 0), new IPEndPoint(IPAddress.Broadcast, listenPort)));
+            relay.StartRelaying(new IPEndPoint(IPAddress.Loopback, secondListenPort), new IPEndPoint(IPAddress.Broadcast, listenPort)));
         relay.StopRelaying();
     }
 
