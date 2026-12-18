@@ -155,7 +155,11 @@ All endpoints are plain XML — change addresses and ports without rebuilding. T
 | `SendingServerIP` / `SendingServerPort` | Address the relay **forwards device packets to** — i.e. your remote server. |
 | `ListeningServerIP` / `ListeningServerPort` | Interface and port the relay **listens on for the server's reply**. |
 | `SendingClientIP` / `SendingClientPort` | Address the relay **forwards the reply back to** — i.e. the device. |
-| `TimeOut` | Socket timeout in milliseconds; `0` means block indefinitely. |
+| `AllowedClientSources` | Optional. Senders allowed to use `ListeningClient` — IP addresses or CIDR ranges, comma-separated (e.g. `192.168.1.0/24`). Empty = any sender, and the relay logs a warning at startup. |
+| `AllowedServerSources` | Optional. Senders allowed to use `ListeningServer` (e.g. your server's address). **Set this whenever `ListeningServer` is reachable from another network** — otherwise anyone who can reach that port can send packets onto your device LAN. |
+| `TimeOut` | Socket timeout in milliseconds for the test harnesses; `0` means block indefinitely. The relay hosts ignore it. |
+
+Datagrams from senders outside an allow-list are dropped, not forwarded. UDP source addresses can be spoofed, so keep a firewall in front of any port reachable from an untrusted network as well. At startup the relay also refuses a configuration whose destination would feed one of its own listening ports (for example a broadcast onto the port it listens on), since that would loop every packet forever.
 
 > **Tip:** the sample uses the broadcast address `192.168.1.255` so replies reach any listener on the subnet. For a real cross-network setup, set `SendingServerIP` to your remote server's routable address (and adjust the subnet broadcast to match your LAN).
 

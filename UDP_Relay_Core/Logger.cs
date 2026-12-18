@@ -29,6 +29,15 @@ namespace UDP_Relay_Core
             }
         }
 
+        public static void LogWarning(string message)
+        {
+            if (WriteToConsole) Console.WriteLine(message);
+            foreach (ILogger logger in _loggerList)
+            {
+                logger.LogWarning(message);
+            }
+        }
+
         public static void LogDebug(string message)
         {
             if (WriteToConsole) Console.WriteLine(message);

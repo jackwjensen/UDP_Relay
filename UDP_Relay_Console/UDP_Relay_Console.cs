@@ -26,28 +26,20 @@ try
 
     // Get settings from XML file
     Logger.Log("UDP Relay Console started");
-    XML_Wrapper xML_Wrapper = new XML_Wrapper(@"Settings_UDP_Relay_Console.xml");
-
-    IPEndPoint listeningClientEndPoint = xML_Wrapper.GetIPEndPoint(@"/UDP_Relay_Console/ListeningClientIP", @"/UDP_Relay_Console/ListeningClientPort");
-    Logger.LogDebug("Listening Client EndPoint: " + listeningClientEndPoint);
-
-    IPEndPoint sendingClientEndPoint = xML_Wrapper.GetIPEndPoint(@"/UDP_Relay_Console/SendingClientIP", @"/UDP_Relay_Console/SendingClientPort");
-    Logger.LogDebug("Sending Client EndPoint: " + sendingClientEndPoint);
-
-    IPEndPoint listeningServerEndPoint = xML_Wrapper.GetIPEndPoint(@"/UDP_Relay_Console/ListeningServerIP", @"/UDP_Relay_Console/ListeningServerPort");
-    Logger.LogDebug("Listening Server EndPoint: " + listeningServerEndPoint);
-
-    IPEndPoint sendingServerEndPoint = xML_Wrapper.GetIPEndPoint(@"/UDP_Relay_Console/SendingServerIP", @"/UDP_Relay_Console/SendingServerPort");
-    Logger.LogDebug("Sending Server EndPoint: " + sendingServerEndPoint);
-
-    int timeOut = xML_Wrapper.GetInt(@"/UDP_Relay_Console/TimeOut");
-    Logger.LogDebug("Timeout: " + timeOut);
+    RelaySettings settings = RelaySettings.Load(@"Settings_UDP_Relay_Console.xml", "UDP_Relay_Console");
+    Logger.LogDebug("Listening Client EndPoint: " + settings.ListeningClient);
+    Logger.LogDebug("Sending Client EndPoint: " + settings.SendingClient);
+    Logger.LogDebug("Listening Server EndPoint: " + settings.ListeningServer);
+    Logger.LogDebug("Sending Server EndPoint: " + settings.SendingServer);
+    foreach (string warning in settings.Warnings)
+    {
+        Logger.LogWarning(warning);
+    }
 
     // Start relaying UDP packets
     Logger.Log("Relaying of UDP packets started");
     UDP_Relay relay = new UDP_Relay();
-    relay.StartRelaying(listeningClientEndPoint, sendingServerEndPoint);
-    relay.StartRelaying(listeningServerEndPoint, sendingClientEndPoint);
+    settings.StartRelaying(relay);
     Thread.Sleep(100);
     Console.WriteLine("Press any key to stop relaying");
 

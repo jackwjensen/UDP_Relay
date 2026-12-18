@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Sockets;
 using System.Net;
 using System.Text;
@@ -18,6 +19,7 @@ namespace UDP_Relay_Core
         public bool IsStopping { get => _isStopping; }
 
         private List<Task>? _relayTasks;
+        private readonly List<(IPEndPoint Local, IPEndPoint Relay)> _routes = new List<(IPEndPoint Local, IPEndPoint Relay)>();
         private CancellationTokenSource? _cancellationTokenSource;
         private bool disposedValue;
 
@@ -114,12 +116,42 @@ namespace UDP_Relay_Core
         }
 
         /// <summary>
+        /// Starts relaying data between a local end point and a remote end point, accepting
+        /// datagrams from any sender.
+        /// </summary>
+        /// <param name="localEndPoint">End point to listen on.</param>
+        /// <param name="relayEndPoint">End point to send received data to.</param>
+        /// <exception cref="InvalidOperationException">The route would forward datagrams back into one of this relay's listeners.</exception>
+        public void StartRelaying(IPEndPoint localEndPoint, IPEndPoint relayEndPoint)
+        {
+            StartRelaying(localEndPoint, relayEndPoint, new RelayOptions());
+        }
+
+        /// <summary>
         /// Starts relaying data between a local end point and a remote end point.
         /// </summary>
         /// <param name="localEndPoint">End point to listen on.</param>
         /// <param name="relayEndPoint">End point to send received data to.</param>
-        public void StartRelaying(IPEndPoint localEndPoint, IPEndPoint relayEndPoint)
+        /// <param name="options">Who may send to this direction, and related limits.</param>
+        /// <exception cref="InvalidOperationException">The route would forward datagrams back into one of this relay's listeners.</exception>
+        public void StartRelaying(IPEndPoint localEndPoint, IPEndPoint relayEndPoint, RelayOptions options)
         {
+            if (localEndPoint == null) throw new ArgumentNullException(nameof(localEndPoint));
+            if (relayEndPoint == null) throw new ArgumentNullException(nameof(relayEndPoint));
+            if (options == null) throw new ArgumentNullException(nameof(options));
+
+            // Check the new route against every route already running, in both directions: the new
+            // destination must not feed an existing listener, and no existing destination may feed
+            // the new listener.
+            var listeners = _routes.Select(r => r.Local).Concat(new[] { localEndPoint }).ToList();
+            var destinations = _routes.Select(r => r.Relay).Concat(new[] { relayEndPoint }).ToList();
+            string? loop = RelayLoopGuard.FindLoop(listeners, destinations);
+            if (loop != null)
+            {
+                throw new InvalidOperationException(loop);
+            }
+            _routes.Add((localEndPoint, relayEndPoint));
+
             _isRunning = true;
             if (_relayTasks == null)
             {
@@ -130,7 +162,7 @@ namespace UDP_Relay_Core
                 _cancellationTokenSource = new CancellationTokenSource();
             }
             CancellationToken token = _cancellationTokenSource.Token;
-            Task t = Task.Run(() => RelayAsync(localEndPoint, relayEndPoint, token), token);
+            Task t = Task.Run(() => RelayAsync(localEndPoint, relayEndPoint, options, token), token);
             _relayTasks.Add(t);
         }
 
@@ -139,9 +171,10 @@ namespace UDP_Relay_Core
         /// </summary>
         /// <param name="localEndPoint">End point to listen on.</param>
         /// <param name="relayEndPoint">End point to send received data to.</param>
+        /// <param name="options">Allowed senders and related limits for this direction.</param>
         /// <param name="cancellationToken">Token for canceling the task.</param>
         /// <returns>Task for relaying data.</returns>
-        private async Task RelayAsync(IPEndPoint localEndPoint, IPEndPoint relayEndPoint, CancellationToken cancellationToken)
+        private async Task RelayAsync(IPEndPoint localEndPoint, IPEndPoint relayEndPoint, RelayOptions options, CancellationToken cancellationToken)
         {
             try
             {
@@ -160,6 +193,12 @@ namespace UDP_Relay_Core
                                 .ConfigureAwait(false)
                                 ;
                             byte[] data = result.Buffer;
+
+                            if (!options.IsAllowedSource(result.RemoteEndPoint.Address))
+                            {
+                                Logger.LogDebug("Dropped datagram from " + result.RemoteEndPoint + " (not an allowed source): " + tName);
+                                continue;
+                            }
 
                             string message = Encoding.UTF8.GetString(data);
                             Logger.LogDebug("Received " + tName + ": " + message);
@@ -244,6 +283,7 @@ namespace UDP_Relay_Core
                 }
                 _relayTasks.Clear();
             }
+            _routes.Clear();
 
             _isRunning = false;
             _isStopping = false;
