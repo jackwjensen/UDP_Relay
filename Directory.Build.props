@@ -18,7 +18,7 @@
     <Deterministic>true</Deterministic>
 
     <!-- Single source of truth for the modern, multi-targeted apps and tests. -->
-    <UdpRelayAppTargetFrameworks>net8.0;net9.0;net10.0</UdpRelayAppTargetFrameworks>
+    <UdpRelayAppTargetFrameworks>net10.0;net11.0</UdpRelayAppTargetFrameworks>
   </PropertyGroup>
 
   <!-- Language settings applied to every project. -->

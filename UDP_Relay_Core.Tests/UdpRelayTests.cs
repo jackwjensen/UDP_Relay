@@ -33,8 +33,9 @@ public class UdpRelayTests
             new IPEndPoint(IPAddress.Loopback, relayListenPort),
             new IPEndPoint(IPAddress.Loopback, destinationPort));
 
+        CancellationToken testToken = TestContext.Current.CancellationToken;
         byte[] payload = Encoding.UTF8.GetBytes("relay-roundtrip-42");
-        var receiveTask = destination.ReceiveAsync();
+        var receiveTask = destination.ReceiveAsync(testToken).AsTask();
 
         // UDP is lossy and the relay binds its socket asynchronously, so resend until the
         // forwarded datagram arrives or we give up. On loopback this succeeds on the first
@@ -48,7 +49,7 @@ public class UdpRelayTests
                     new IPEndPoint(IPAddress.Loopback, relayListenPort));
             }
 
-            if (await Task.WhenAny(receiveTask, Task.Delay(500)) == receiveTask)
+            if (await Task.WhenAny(receiveTask, Task.Delay(500, testToken)) == receiveTask)
             {
                 received = await receiveTask;
             }
@@ -71,6 +72,7 @@ public class UdpRelayTests
             new IPEndPoint(IPAddress.Loopback, relayListenPort),
             new IPEndPoint(IPAddress.Loopback, destinationPort));
 
+        CancellationToken testToken = TestContext.Current.CancellationToken;
         using var sender = new UdpClient();
         byte[] toTheVoid = Encoding.UTF8.GetBytes("to-the-void");
 
@@ -81,7 +83,7 @@ public class UdpRelayTests
         {
             await sender.SendAsync(toTheVoid, toTheVoid.Length,
                 new IPEndPoint(IPAddress.Loopback, relayListenPort));
-            await Task.Delay(150);
+            await Task.Delay(150, testToken);
         }
 
         // Bring the destination online; the relay must still be forwarding. A late
@@ -94,16 +96,16 @@ public class UdpRelayTests
         byte[] stillAlive = Encoding.UTF8.GetBytes("still-alive");
 
         bool receivedStillAlive = false;
-        var receiveTask = destination.ReceiveAsync();
+        var receiveTask = destination.ReceiveAsync(testToken).AsTask();
         for (int attempt = 0; attempt < 10 && !receivedStillAlive; attempt++)
         {
             await sender.SendAsync(stillAlive, stillAlive.Length,
                 new IPEndPoint(IPAddress.Loopback, relayListenPort));
 
-            while (await Task.WhenAny(receiveTask, Task.Delay(500)) == receiveTask)
+            while (await Task.WhenAny(receiveTask, Task.Delay(500, testToken)) == receiveTask)
             {
                 UdpReceiveResult result = await receiveTask; // already completed — no blocking
-                receiveTask = destination.ReceiveAsync();    // queue the next read before inspecting
+                receiveTask = destination.ReceiveAsync(testToken).AsTask(); // queue the next read before inspecting
                 if (Encoding.UTF8.GetString(result.Buffer) == "still-alive")
                 {
                     receivedStillAlive = true;

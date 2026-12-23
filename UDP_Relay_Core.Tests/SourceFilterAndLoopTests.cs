@@ -76,17 +76,18 @@ public class SourceFilterAndLoopTests
             new IPEndPoint(IPAddress.Loopback, destinationPort), options);
 
         byte[] payload = Encoding.UTF8.GetBytes("must-not-arrive");
-        var receiveTask = destination.ReceiveAsync();
+        CancellationToken testToken = TestContext.Current.CancellationToken;
+        var receiveTask = destination.ReceiveAsync(testToken).AsTask();
         using (var sender = new UdpClient())
         {
             for (int i = 0; i < 5; i++)
             {
                 await sender.SendAsync(payload, payload.Length, new IPEndPoint(IPAddress.Loopback, relayListenPort));
-                await Task.Delay(100);
+                await Task.Delay(100, testToken);
             }
         }
 
-        bool arrived = await Task.WhenAny(receiveTask, Task.Delay(1000)) == receiveTask;
+        bool arrived = await Task.WhenAny(receiveTask, Task.Delay(1000, testToken)) == receiveTask;
         relay.StopRelaying();
         Assert.False(arrived, "A datagram from a sender outside the allow-list was forwarded.");
     }

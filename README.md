@@ -66,11 +66,11 @@ Each direction is just a `localEndPoint → relayEndPoint` pair, configured in X
 | Project | Target framework | Role |
 | --- | --- | --- |
 | **`UDP_Relay_Core`** | .NET Standard 2.0 | The reusable engine — relay logic, XML settings reader, pluggable logging, async cancellation. Usable from .NET Framework **and** modern .NET. |
-| **`UDP_Relay_Console`** | .NET 8 / 9 / 10 | Cross-platform console host (Windows / Linux / macOS). |
+| **`UDP_Relay_Console`** | .NET 10 / 11 | Cross-platform console host (Windows / Linux / macOS). |
 | **`UDP_Relay_Service`** | .NET 10 (Worker Service) | Windows Service host (`Microsoft.Extensions.Hosting`) with Event Log integration and `sc`-based install scripts; also runs as a console for testing. |
-| **`TestSender`** | .NET 8 / 9 / 10 | Test harness that simulates a broadcasting device. |
-| **`TestReceiver`** | .NET 8 / 9 / 10 | Test harness that simulates the remote server (echoes replies). |
-| **`UDP_Relay_Core.Tests`** | .NET 8 / 9 / 10 | xUnit test suite for the core engine (run with `dotnet test`). |
+| **`TestSender`** | .NET 10 / 11 | Test harness that simulates a broadcasting device. |
+| **`TestReceiver`** | .NET 10 / 11 | Test harness that simulates the remote server (echoes replies). |
+| **`UDP_Relay_Core.Tests`** | .NET 10 / 11 | xUnit test suite for the core engine (run with `dotnet test`). |
 
 Run **either** the Console **or** the Service — both host the same core engine. Pick the Console for cross-platform or quick runs; pick the Service for an always-on Windows deployment.
 
@@ -92,7 +92,7 @@ Run **either** the Console **or** the Service — both host the same core engine
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (for the Console, test harnesses and tests; the projects also target .NET 8 and 9).
+- [.NET 11 SDK](https://dotnet.microsoft.com/download) (builds everything; the Console, test harnesses and tests target .NET 10 and 11). To run the .NET 10 builds you also need the .NET 10 runtime.
 - For the Windows Service: Windows with the [.NET 10 runtime](https://dotnet.microsoft.com/download) — or grab the self-contained build from [Releases](https://github.com/jackwjensen/UDP_Relay/releases), which bundles the runtime.
 
 ### Build
@@ -107,7 +107,7 @@ dotnet build UDP_Relay.sln -c Release
 
 ### Run the Console
 
-The Console multi-targets .NET 8/9/10, so pass `-f` to pick a runtime:
+The Console multi-targets .NET 10 and 11, so pass `-f` to pick a runtime:
 
 ```bash
 cd UDP_Relay_Console
@@ -238,9 +238,9 @@ relay.StopRelaying();
 
 ## Requirements
 
-- **Console & test apps:** .NET 8, 9 or 10 (cross-platform; multi-targeted).
+- **Console & test apps:** .NET 10 or 11 (cross-platform; multi-targeted).
 - **Windows Service:** Windows + .NET 10 (or a self-contained release build — no runtime needed).
-- **Core library:** .NET Standard 2.0 — works with .NET Framework 4.6.1+ and .NET 8/9/10 (and .NET Core 2.0+).
+- **Core library:** .NET Standard 2.0 — works with .NET Framework 4.6.1+ and modern .NET, including .NET 10 and 11 (and .NET Core 2.0+).
 
 ---
 

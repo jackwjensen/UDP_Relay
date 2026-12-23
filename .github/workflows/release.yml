@@ -26,13 +26,12 @@ jobs:
       # Actions are pinned to a full commit SHA (a tag can be moved); bump them by hand with each release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up .NET 8 / 9 / 10
+      - name: Set up .NET 10 / 11
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
+            11.0.x
 
       # The manual-run input reaches the script only through an environment variable, never
       # through ${{ }} interpolation, so it cannot inject shell commands into a job that holds
@@ -63,7 +62,7 @@ jobs:
       - name: Build & test
         run: |
           dotnet build UDP_Relay.sln -c Release
-          dotnet test UDP_Relay_Core.Tests/UDP_Relay_Core.Tests.csproj -c Release --no-build
+          dotnet test --project UDP_Relay_Core.Tests/UDP_Relay_Core.Tests.csproj -c Release --no-build
 
       - name: Publish self-contained binaries
         run: |
