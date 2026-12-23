@@ -5,8 +5,8 @@ the guidelines are short.
 
 ## Getting set up
 
-- Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) (the apps also target
-  .NET 8 and 9; the SDK builds all three).
+- Install the [.NET 11 SDK](https://dotnet.microsoft.com/download) (the apps target .NET 10
+  and 11; the SDK builds both). Running the tests on both also needs the .NET 10 runtime.
 - The **Windows Service** is a .NET 10 Worker Service and builds with `dotnet` like the
   rest of the solution (`dotnet build UDP_Relay.sln`); it installs and runs on Windows,
   and can be run as a plain console for testing.
@@ -15,7 +15,7 @@ the guidelines are short.
 git clone https://github.com/jackwjensen/UDP_Relay.git
 cd UDP_Relay
 dotnet build UDP_Relay_Console/UDP_Relay_Console.csproj -c Release
-dotnet test  UDP_Relay_Core.Tests/UDP_Relay_Core.Tests.csproj
+dotnet test --project UDP_Relay_Core.Tests/UDP_Relay_Core.Tests.csproj
 ```
 
 ## Before you open a pull request

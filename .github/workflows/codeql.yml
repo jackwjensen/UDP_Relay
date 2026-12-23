@@ -34,7 +34,7 @@ jobs:
         with:
           languages: csharp
           # Buildless analysis — no .NET SDK setup or successful build required,
-          # which keeps this robust for the mixed netstandard2.0 / net8-9-10 targets.
+          # which keeps this robust for the mixed netstandard2.0 / net10-11 targets.
           build-mode: none
 
       - name: Perform CodeQL analysis
